@@ -1,6 +1,6 @@
 ---
 name: steel-mind
-version: 1.1.4
+version: 1.1.5
 description: >-
   AI behavior tempering discipline. Hardens agent output quality through
   nine grounded protocols: anti-slop lexicon, platform grounding, tool-use
@@ -139,6 +139,19 @@ Never hardcode separator characters.
 - Scripts may be blocked by `ExecutionPolicy Restricted`
 - Prefer `pwsh -Command "..."` or inline commands over `.ps1` file invocation
   when execution policy is unknown
+
+**Cross-Platform Git Executable Bits on Windows:**
+- Filesystems on Windows do not track POSIX executable permissions; newly committed
+  shell scripts (`*.sh`, `gradlew`, hooks) default to mode `100644`.
+- When creating or editing shell scripts or build wrappers on Windows, always ensure the
+  executable bit is set in the git index: `git update-index --chmod=+x <path>`.
+- For Gradle projects, always enforce wrapper integrity by pinning `distributionSha256Sum`
+  in `gradle/wrapper/gradle-wrapper.properties`.
+
+**Non-Intrusive Git Hooks Pattern:**
+- Never auto-install, copy, or overwrite scripts into `.git/hooks/` unprompted.
+- Place version-controlled hooks in `.githooks/` and document a one-line opt-in command:
+  `git config core.hooksPath .githooks`.
 
 ---
 

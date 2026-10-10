@@ -1,6 +1,6 @@
 ---
 name: precision-output
-version: 1.0.5
+version: 1.0.6
 description: Hallucination prevention and output integrity discipline. Enforces verification-before-assertion gates, epistemic state calibration, and phantom API elimination across agent responses and code generation.
 ---
 
@@ -145,4 +145,24 @@ Never declare a bug resolved, a feature complete, or a test suite passing based 
 1. **Empirical Proof:** Execute the relevant test runner, compiler, linter, or reproduction command in the active session. Observe and verify the zero exit code directly.
 2. **Failure Trace Clearance:** Confirm that the specific error message or failing assertion identified during reproduction is completely resolved.
 3. **No Unverified Declarations:** Refrain from claiming "the issue is fixed" or "tests pass" without providing the actual execution outcome or running the verification command.
+
+---
+
+## Protocol 8 - Monorepo & Schema Integrity Gates
+
+1. **Fresh-Clone Test Self-Sufficiency:**
+   - Unit and package test suites in monorepos must never rely on pre-existing build
+     artifacts (`dist/`) unless the task pipeline enforces `"dependsOn": ["^build", "build"]`
+     or tests implement an in-test fallback generation check in `beforeAll`.
+   - A task modifying monorepo configuration or package dependencies must be verified
+     against a clean clone or isolated temporary directory before sign-off.
+
+2. **Dual-Sided Schema Fixture Verification:**
+   - When authoring or emitting schemas (Zod, JSON Schema, Protobuf), testing valid
+     fixtures alone is insufficient.
+   - Always supply negative fixture files (`*.invalid.json`) and assert that validation
+     strictly rejects them.
+   - Remote/OTA schemas must explicitly account for forward compatibility: permit minor
+     version bumps and allow unrecognized fields via `.passthrough()` unless strict closed
+     validation is a documented security boundary.
 

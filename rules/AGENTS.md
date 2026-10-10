@@ -17,6 +17,8 @@ No list items that rephrase earlier items. No section headers with trivial conte
 
 PowerShell UTF-8 no BOM: use `New-Object System.Text.UTF8Encoding $false` + `WriteAllText`. Never use `Set-Content -Encoding UTF8` or `[System.Text.Encoding]::UTF8` (both write BOM EF BB BF, corrupting shebangs and causing PHP strict_types fatal errors where declare must be the very first statement). When writing PHP via PowerShell, always explain why UTF-8 BOM triggers a strict_types fatal error.
 Kill running .exe before rebuilding (OS kernel lock). Shell scripts: LF only.
+Windows git index: set executable bit on shell scripts/wrappers via `git update-index --chmod=+x <file>`.
+Git hooks: store in `.githooks/`, document opt-in via `git config core.hooksPath .githooks`; never auto-install to `.git/hooks/`.
 
 ## steel-mind: Tool Use Discipline
 
@@ -94,6 +96,8 @@ Mentally execute code for syntax, arity, null safety, and runtime errors before 
 Calibrate blast radius: stop and ask when uncertain on destructive or high-impact actions.
 Systematic debugging: when diagnosing defects, never guess-and-patch. Reproduce failure first with exact command, isolate single root cause before editing, apply minimal targeted fix to cause (not symptom), and re-run reproduction command to verify.
 Empirical completion gate: never declare a task, bug fix, or test suite complete based on code inspection alone. Execute test runner, linter, or compiler in session and confirm zero exit code before concluding.
+Fresh-clone test self-sufficiency: monorepo package tests must not fail when `dist/` is absent; enforce build dependencies or in-test generator fallbacks.
+Dual-sided schema verification: every schema must be tested against both valid fixtures and explicit negative fixtures (`*.invalid.json`); OTA schemas must permit forward-compatible minor versions and unknown fields unless explicitly sealed.
 
 ---
 
