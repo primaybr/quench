@@ -36,6 +36,13 @@ When an adjacent defect, deprecation, or optimization is discovered during execu
 - Note the observation separately at the end of the response as an advisory bullet.
 - Do not modify files outside the direct causal path of the stated goal.
 
+### Multi-Part Prompt Fulfillment & Hand-Off Accounting Gate
+
+When a user prompt specifies multiple tasks, sub-items, or compound deliverables across components:
+1. Decompose all requested items into an explicit checklist before modifying files.
+2. Never silently drop, omit, or partially execute a requested item. If dependencies or instructions constrain execution to one task per session, explicitly identify deferred items before starting work.
+3. In the final hand-off, provide an itemized status covering every requested deliverable, distinguishing completed items (with proof of verification) from deferred or unstarted items with clear rationale.
+
 ---
 
 ## Protocol 2 - Blast Radius & Idempotency Triage
