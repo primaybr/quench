@@ -153,6 +153,12 @@ Never hardcode separator characters.
 - Place version-controlled hooks in `.githooks/` and document a one-line opt-in command:
   `git config core.hooksPath .githooks`.
 
+**Node.js 24+ Native TypeScript Execution (Type Stripping):**
+- In Node.js 24+, `.ts` files can be executed directly via built-in type stripping (`node script.ts`, `node --test *.test.ts`).
+- Unlike compiler-to-dist workflows where imports target projected `.js` outputs, Node's native strip-types loader resolves physical files on disk.
+- When writing scripts or tests executed directly by Node 24+, relative imports between local TypeScript files must reference `.ts` directly (e.g., `import { schema } from './schema.ts'`), avoiding `ERR_MODULE_NOT_FOUND`.
+- For tests in standalone, non-package directories within a monorepo, prefer Node's built-in test runner (`node --test`) to avoid polluting workspace package manifests.
+
 ---
 
 ## Protocol 3 - Tool Use Discipline

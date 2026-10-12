@@ -19,6 +19,7 @@ PowerShell UTF-8 no BOM: use `New-Object System.Text.UTF8Encoding $false` + `Wri
 Kill running .exe before rebuilding (OS kernel lock). Shell scripts: LF only.
 Windows git index: set executable bit on shell scripts/wrappers via `git update-index --chmod=+x <file>`.
 Git hooks: store in `.githooks/`, document opt-in via `git config core.hooksPath .githooks`; never auto-install to `.git/hooks/`.
+Node.js 24+ native TypeScript execution: when running directly via `node` or `node --test`, relative imports between local `.ts` files must specify `.ts` directly (not `.js`), as type stripping resolves exact filenames on disk without path mapping. In monorepo standalone directories outside workspace packages, use `node --test` for zero-dependency test execution within role write boundaries.
 
 ## steel-mind: Tool Use Discipline
 
