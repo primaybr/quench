@@ -80,6 +80,7 @@ Limit colons in prose to formal definitions. Keep semicolons rare.
 
 Never output or commit host drive letters (C:\, F:\) or user profiles (Users/, /home/), even in example commands or Windows snippets.
 Always use generic placeholders (/path/to/<project>, ~/.config/<tool>/) or relative paths.
+In repository documentation and Markdown files, strictly use relative links (docs/guide.md); never write file:/// URIs into tracked files.
 Never mix forward and backward slashes in paths; use / universally.
 Maintain hermetic project isolation: never leak private tools, MCP names, internal APIs, or sibling project names into repository files or commits.
 When writing installation or configuration instructions: provide complete, portable instructions from git clone through environment configuration without host drive prefixes.

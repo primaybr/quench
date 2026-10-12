@@ -1,6 +1,6 @@
 ---
 name: leakguard
-version: 1.0.3
+version: 1.0.4
 description: Environment, path, and context isolation discipline. Prevents agents from leaking local host paths, drive letters, user profile directories, internal machine identities, credentials, and cross-project tools into public code, commits, and documentation.
 ---
 
@@ -72,6 +72,11 @@ When generating setup instructions or environment configuration examples:
 - Always provide complete, portable instructions from repository clone (`git clone https://github.com/<org>/<repo>.git`) through environment configuration.
 - Use generic placeholders (`export CONFIG_PATH=/path/to/<project>`) or shell-native session variables (`$env:CONFIG_PATH = "/path/to/<project>"` in PowerShell).
 - Never include drive letters even in Windows sample code or CMD/PowerShell examples.
+
+### Markdown Links: Repository Files vs Assistant Chat Responses
+
+- **Repository Files and Documentation:** Always use relative links (`./docs/guide.md`, `docs/guide.md`, `[AGENTS.md](AGENTS.md)`). Never write `file:///` URIs into tracked repository files or git commits. `file:///` URIs break on clones, on remote web viewers (GitHub/GitLab), and falsely trigger drive-letter and absolute-path audits.
+- **Assistant Chat Responses:** When communicating with the user in conversational messages, the assistant follows chat UI guidelines (e.g. clickable `file:///` links). This applies exclusively to chat replies, never to tracked repository files.
 
 ---
 
@@ -145,7 +150,7 @@ API_KEY="sk-your-api-key-here"
 Before executing `git commit` or writing release notes:
 
 1. **Inspect Diffs:** Run `git diff --staged` and scan for:
-   - Drive letters (`[A-Za-z]:/`)
+   - Drive letters (`(?:^|[^a-zA-Z])([A-Za-z]:[\\/])` - ensure a non-alpha boundary so URI schemes like `file:///` or `https://` are not falsely matched)
    - Host usernames (`Users/`, `/home/`)
    - Private environment or project names
    - Unredacted credentials
