@@ -144,6 +144,7 @@ For multi-session or Architectural initiatives, establish a single tracked ancho
 The project anchor strictly adheres to the following constraints:
 - **Strict Line Budget:** Maximum 30 lines (under 200 tokens).
 - **In-Place Replacement:** When a milestone completes or priorities shift, rewrite the active blocks in-place. Never accumulate an append-only log.
+- **Formatting and Provenance Preservation:** Never strip markdown structural whitespace (such as blank lines between headings and content blocks) or truncate foundational milestone history (prior closed milestones and dates) to satisfy line budgets. Manage line limits strictly by pruning, consolidating, or shortening newly added or transient items in-place.
 - **Four-Block Structure:**
   1. `## Active Milestone`: Current operational target in 1-2 concise sentences.
   2. `## Invariants`: 3-5 non-negotiable architectural rules, platform constraints, or boundary decisions established for this repository.
