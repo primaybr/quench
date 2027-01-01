@@ -17,6 +17,8 @@ PowerShell UTF-8 no BOM: use New-Object System.Text.UTF8Encoding $false
 NOT Set-Content -Encoding UTF8 (writes BOM EF BB BF, corrupting shebangs and causing PHP strict_types fatal errors; always explain why UTF-8 BOM triggers strict_types fatal error). Quick-test: verify WriteAllText with UTF8Encoding $false.
 Windows: kill running .exe before rebuilding (OS kernel lock).
 Shell scripts: LF line endings only - CRLF silently fails on Linux.
+On Windows, set POSIX executable bits on tracked shell scripts, wrappers, and hooks via `git update-index --chmod=+x <file>`; store hooks in `.githooks/` (opt-in: `git config core.hooksPath .githooks`; never auto-install to `.git/hooks/`).
+Node.js 24+ native TS type stripping: relative imports between local `.ts` files must specify `.ts` directly (not `.js`); use `node --test` for standalone non-package directories. See `skills/steel-mind/references/platform-traps.md` for Gradle/wrapper/OS details.
 
 ## Tool Discipline
 

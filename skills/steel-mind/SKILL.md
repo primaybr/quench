@@ -1,6 +1,6 @@
 ---
 name: steel-mind
-version: 1.1.5
+version: 1.1.6
 description: >-
   AI behavior tempering discipline. Hardens agent output quality through
   nine grounded protocols: anti-slop lexicon, platform grounding, tool-use
@@ -140,24 +140,11 @@ Never hardcode separator characters.
 - Prefer `pwsh -Command "..."` or inline commands over `.ps1` file invocation
   when execution policy is unknown
 
-**Cross-Platform Git Executable Bits on Windows:**
-- Filesystems on Windows do not track POSIX executable permissions; newly committed
-  shell scripts (`*.sh`, `gradlew`, hooks) default to mode `100644`.
-- When creating or editing shell scripts or build wrappers on Windows, always ensure the
-  executable bit is set in the git index: `git update-index --chmod=+x <path>`.
-- For Gradle projects, always enforce wrapper integrity by pinning `distributionSha256Sum`
-  in `gradle/wrapper/gradle-wrapper.properties`.
-
-**Non-Intrusive Git Hooks Pattern:**
-- Never auto-install, copy, or overwrite scripts into `.git/hooks/` unprompted.
-- Place version-controlled hooks in `.githooks/` and document a one-line opt-in command:
-  `git config core.hooksPath .githooks`.
-
-**Node.js 24+ Native TypeScript Execution (Type Stripping):**
-- In Node.js 24+, `.ts` files can be executed directly via built-in type stripping (`node script.ts`, `node --test *.test.ts`).
-- Unlike compiler-to-dist workflows where imports target projected `.js` outputs, Node's native strip-types loader resolves physical files on disk.
-- When writing scripts or tests executed directly by Node 24+, relative imports between local TypeScript files must reference `.ts` directly (e.g., `import { schema } from './schema.ts'`), avoiding `ERR_MODULE_NOT_FOUND`.
-- For tests in standalone, non-package directories within a monorepo, prefer Node's built-in test runner (`node --test`) to avoid polluting workspace package manifests.
+**Git executable bits, hooks, and Node.js 24+ TypeScript:**
+- On Windows, set POSIX executable bits on tracked shell scripts, wrappers, and hooks with `git update-index --chmod=+x <path>` (pin `distributionSha256Sum` for Gradle wrappers).
+- Store repo hooks in `.githooks/` with opt-in `git config core.hooksPath .githooks`; never overwrite `.git/hooks/` unprompted.
+- Under Node.js 24+ native type stripping (`node script.ts`, `node --test`), import local `.ts` files with explicit `.ts` extensions and use `node --test` for standalone non-package directories.
+- See `references/platform-traps.md` for full symptoms, rationale, and fix tables.
 
 ---
 

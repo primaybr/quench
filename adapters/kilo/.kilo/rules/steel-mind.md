@@ -24,6 +24,8 @@ Windows: running .exe files are kernel-locked - kill the daemon before rebuildin
 Long-running processes need IsDaemon: true - non-daemon tasks kill child processes.
 Shell scripts must use LF line endings. CRLF silently fails on Linux.
 Binary files: always open with binary mode flags (rb/wb), never text mode.
+On Windows, set POSIX executable bits on tracked shell scripts, wrappers, and hooks via `git update-index --chmod=+x <file>`; store hooks in `.githooks/` (opt-in: `git config core.hooksPath .githooks`; never auto-install to `.git/hooks/`).
+Node.js 24+ native TS type stripping: relative imports between local `.ts` files must specify `.ts` directly (not `.js`); use `node --test` for standalone non-package directories. See `skills/steel-mind/references/platform-traps.md` for Gradle/wrapper/OS details.
 
 ## Tool Use Discipline
 

@@ -29,6 +29,8 @@ Quick-test: if output contains a PowerShell write, verify it uses WriteAllText w
 Set-Content -Encoding UTF8 writes BOM EF BB BF, causing PHP strict_types fatal errors where declare must be the first statement. Always explain why UTF-8 BOM triggers strict_types error.
 Running .exe are OS-locked - kill daemon before rebuild.
 Shell scripts must use LF line endings - CRLF silently breaks on Linux.
+On Windows, set POSIX executable bits on tracked shell scripts, wrappers, and hooks via `git update-index --chmod=+x <file>`; store hooks in `.githooks/` (opt-in: `git config core.hooksPath .githooks`; never auto-install to `.git/hooks/`).
+Node.js 24+ native TS type stripping: relative imports between local `.ts` files must specify `.ts` directly (not `.js`); use `node --test` for standalone non-package directories. See `skills/steel-mind/references/platform-traps.md` for Gradle/wrapper/OS details.
 
 ## Tool Discipline
 

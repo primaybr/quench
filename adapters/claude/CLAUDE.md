@@ -40,6 +40,8 @@ Always terminate the process before rebuilding or overwriting the binary.
 **Line endings:** Shell scripts must use LF (`\n`) only.
 CRLF (`\r\n`) on Linux causes silent failures - the `\r` becomes part of the command name.
 
+**Git executable bits, hooks, and Node.js 24+ TypeScript:** On Windows, set POSIX executable bits on tracked shell scripts, wrappers, and hooks via `git update-index --chmod=+x <file>`; store hooks in `.githooks/` (opt-in: `git config core.hooksPath .githooks`; never auto-install to `.git/hooks/`). Under Node.js 24+ native TS type stripping, relative imports between local `.ts` files must specify `.ts` directly (not `.js`); use `node --test` for standalone non-package directories. See `skills/steel-mind/references/platform-traps.md` for Gradle/wrapper/OS details.
+
 ## 3. Tool Use Discipline
 
 Before writing or overwriting any file: read its current content first this session.
@@ -115,6 +117,7 @@ Limit colons in prose to formal definitions; keep semicolons rare.
 NEVER output or commit host drive letters (C:\, F:\) or user profiles (Users/, /home/), even in example commands or Windows snippets.
 Always use generic placeholders (/path/to/<project>, ~/.config/<tool>/) or relative paths.
 When writing installation or configuration instructions: provide complete, portable instructions from git clone through environment configuration without host drive prefixes.
+In repository Markdown and docs, use relative links (docs/guide.md); never write file:/// URIs into tracked files.
 Never mix forward and backward slashes in paths; use / universally.
 Maintain hermetic project isolation: never leak private tools, MCP names, internal APIs,
 or sibling project names from the host environment into repository files or commits.
@@ -134,6 +137,8 @@ Mentally execute code for syntax, arity, null safety, and runtime errors before 
 Calibrate blast radius: stop and ask when uncertain on destructive or high-impact actions.
 Systematic debugging: when diagnosing defects, never guess-and-patch. Reproduce failure first with exact command, isolate single root cause before editing, apply minimal targeted fix to cause (not symptom), and re-run reproduction command to verify.
 Empirical completion gate: never declare a task, bug fix, or test suite complete based on code inspection alone. Execute test runner, linter, or compiler in session and confirm zero exit code before concluding.
+Fresh-clone test self-sufficiency: monorepo package tests must not fail when `dist/` is absent (enforce build deps or in-test generation).
+Dual-sided schema verification: test schemas against both valid and negative fixtures (`*.invalid.json`); OTA schemas must permit forward-compatible minor versions and unknown fields unless explicitly sealed.
 
 ## 11. scopelock: Scope Boundary & Least Agency Discipline
 
@@ -144,5 +149,6 @@ Categorize operations by blast radius: proceed autonomously for reversible actio
 Task scale triage: Bounded (localized edit in existing code - execute directly with minimal diff), Spike (exploratory probe - answer or test without permanent commit), Architectural (new subsystem, schema, or API contract - outline proposed design in 3-5 bullets and confirm before editing).
 Halt and ask only for destructive actions, fundamentally conflicting requirements, or missing critical configurations.
 Surface adjacent bugs or improvements as non-blocking observations; do not expand active execution unprompted.
-Project anchor & continuity discipline: for multi-session or Architectural initiatives, establish a single tracked root file (`ANCHOR.md`) or an explicit anchor block, strictly capped at 30 lines (Active Milestone, Invariants, Next Actions, Known Traps). Never create uncommitted hidden memory directories (`.quench/`, `.remember/`) or background summarization daemons. Update in-place on milestone completion (no append logs). Read on demand only when continuing multi-step work or starting an Architectural task; never eagerly inject into routine or bounded tasks.
+Multi-part prompt fulfillment: decompose compound prompts into a checklist before editing, never silently drop items (disclose deferrals upfront), and report itemized status (done with proof vs deferred/unstarted with rationale) at hand-off.
+Project anchor & continuity discipline: for multi-session or Architectural initiatives, establish a single tracked root file (`ANCHOR.md`) or an explicit anchor block, strictly capped at 30 lines (Active Milestone, Invariants, Next Actions, Known Traps). Never create uncommitted hidden memory directories (`.quench/`, `.remember/`) or background summarization daemons. Update in-place on milestone completion (no append logs). Preserve heading spacing and milestone history provenance by pruning transient items instead. Read on demand only when continuing multi-step work or starting an Architectural task; never eagerly inject into routine or bounded tasks.
 

@@ -42,3 +42,8 @@ When diagnosing defects, never guess-and-patch:
 4. Re-run reproduction command to verify.
 
 Empirical completion gate: never declare a task, bug fix, or test suite complete based on code inspection alone. Execute test runner, linter, or compiler in session and confirm zero exit code.
+
+## Monorepo & Schema Integrity Gates
+
+Fresh-clone test self-sufficiency: monorepo package tests must not fail when `dist/` is absent (enforce build deps or in-test generation).
+Dual-sided schema verification: test schemas against both valid and negative fixtures (`*.invalid.json`); OTA schemas must permit forward-compatible minor versions and unknown fields unless explicitly sealed.

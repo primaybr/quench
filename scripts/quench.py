@@ -5,13 +5,14 @@ quench CLI - Unified zero-dependency command line interface for quench.
 Commands:
   quench init     Initialize quench in any project repository.
   quench anchor   Scaffold or validate a 30-line project anchor (ANCHOR.md).
-  quench check    Run the 5-gate Quench validation engine on any target directory.
+  quench check    Run the 6-gate Quench validation engine on any target directory.
                   Use --no-ignore to bypass .quenchignore and scan all files.
                   Use --format github to emit ::error annotations for GitHub Actions PR diffs.
   quench update   Update installed Quench rules/adapters from source templates.
                   With --global: follow the latest release in ~/.quench and wire Claude Code.
   quench status   Inspect target directory for active adapters and git hooks.
-  quench eval     Run automated adversarial evaluation runner against 20 scenarios.
+  quench doctor   Run read-only offline health diagnostics (hooks, modes, tags, terms, budget).
+  quench eval     Run automated adversarial evaluation runner against 28 scenarios.
 """
 
 from __future__ import annotations
@@ -36,8 +37,8 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import validate
 
-VERSION = "quench 2.0.0"
-__version__ = "2.0.0"
+VERSION = "quench 2.1.0"
+__version__ = "2.1.0"
 
 # ---------------------------------------------------------------------------
 # Tool Adapter Definitions & Mappings
@@ -902,6 +903,148 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_doctor(args: argparse.Namespace) -> int:
+    """Run read-only offline health diagnostics on a target directory."""
+    target = Path(args.target).resolve()
+    fmt = getattr(args, 'output_format', 'text')
+    if not target.exists():
+        if fmt == 'json':
+            print(json.dumps({
+                'target': str(target),
+                'ok': False,
+                'checks': [{'name': 'target', 'status': 'fail', 'detail': f'Target path does not exist: {target}'}],
+                'summary': {'pass': 0, 'warn': 0, 'fail': 1, 'skip': 0},
+            }, indent=2))
+        else:
+            print(f"Error: Target path does not exist: {target}")
+        return 1
+
+    checks: List[Dict[str, str]] = []
+
+    def add_check(name: str, status: str, detail: str) -> None:
+        checks.append({'name': name, 'status': status, 'detail': detail})
+
+    # 1. Git repository detection
+    git_res = _git(['rev-parse', '--is-inside-work-tree'], cwd=target, timeout=10)
+    in_git = (git_res.returncode == 0 and git_res.stdout.strip().lower() == 'true')
+    if in_git:
+        add_check('git_repo', 'pass', 'Target is a git work tree')
+    else:
+        add_check('git_repo', 'skip', 'Target is not a git work tree (git checks skipped)')
+
+    # 2. core.hooksPath vs .githooks/
+    if in_git:
+        hp_res = _git(['config', '--get', 'core.hooksPath'], cwd=target, timeout=10)
+        hooks_path = hp_res.stdout.strip() if hp_res.returncode == 0 else ''
+        has_githooks = (target / '.githooks').is_dir()
+        if hooks_path:
+            if (target / hooks_path).exists() or Path(hooks_path).exists():
+                add_check('hooks_path', 'pass', f'core.hooksPath is set to {hooks_path}')
+            else:
+                add_check('hooks_path', 'warn', f'core.hooksPath points to missing path: {hooks_path}')
+        elif has_githooks:
+            add_check('hooks_path', 'warn', '.githooks/ exists but core.hooksPath is unset (run: git config core.hooksPath .githooks)')
+        else:
+            add_check('hooks_path', 'skip', 'No .githooks/ directory and core.hooksPath is unset')
+    else:
+        add_check('hooks_path', 'skip', 'Not a git repository')
+
+    # 3. POSIX executable modes on .githooks/* and *.sh
+    if in_git:
+        non_exec = validate.find_non_executable_scripts(target)
+        if non_exec:
+            items = ', '.join(f'{p} ({m})' for p, m in non_exec)
+            add_check('script_modes', 'fail', f'Non-executable script/hook mode(s): {items}')
+        else:
+            add_check('script_modes', 'pass', 'All tracked .githooks/* and *.sh files have mode 100755 (or none present)')
+    else:
+        add_check('script_modes', 'skip', 'Not a git repository')
+
+    # 4. Local release vs floating major tag drift (offline)
+    if in_git:
+        tags_res = _git(['tag', '--list'], cwd=target, timeout=10)
+        tags = tags_res.stdout.splitlines() if tags_res.returncode == 0 else []
+        parsed_releases = [(v, t) for t in tags for v in (_parse_release(t),) if v]
+        if not parsed_releases:
+            add_check('global_tags', 'skip', 'No vX.Y.Z release tags found locally')
+        else:
+            cur_major = int(__version__.split('.')[0])
+            same_major = [(v, t) for v, t in parsed_releases if v[0] == cur_major]
+            higher_major = [v for v, _ in parsed_releases if v[0] > cur_major]
+            floating = f'v{cur_major}'
+            if higher_major:
+                top_m = max(higher_major)[0]
+                add_check('global_tags', 'warn', f'Higher major release tag exists locally (v{top_m}); current CLI is {__version__}')
+            elif floating in tags and same_major:
+                newest_tag = max(same_major)[1]
+                f_sha = _git(['rev-list', '-n', '1', floating], cwd=target, timeout=10).stdout.strip()
+                n_sha = _git(['rev-list', '-n', '1', newest_tag], cwd=target, timeout=10).stdout.strip()
+                if f_sha and n_sha and f_sha == n_sha:
+                    add_check('global_tags', 'pass', f'Floating tag {floating} matches newest local release {newest_tag}')
+                else:
+                    add_check('global_tags', 'warn', f'Floating tag {floating} differs from newest local release {newest_tag}')
+            elif same_major:
+                newest_tag = max(same_major)[1]
+                add_check('global_tags', 'warn', f'Floating tag {floating} not present locally (newest local release: {newest_tag})')
+            else:
+                add_check('global_tags', 'skip', f'No local v{cur_major}.x release tags found')
+    else:
+        add_check('global_tags', 'skip', 'Not a git repository')
+
+    # 5. Private terms configuration (count only; never print term values)
+    terms = validate.load_private_terms()
+    env_file = os.environ.get(validate.PRIVATE_TERMS_FILE_ENV)
+    terms_file = Path(env_file).expanduser() if env_file else validate.DEFAULT_PRIVATE_TERMS_FILE.expanduser()
+    file_state = 'present' if terms_file.is_file() else 'absent'
+    if terms:
+        add_check('private_terms', 'pass', f'{len(terms)} private term(s) configured (terms file {file_state})')
+    else:
+        add_check('private_terms', 'warn', f'0 private terms configured (terms file {file_state})')
+
+    # 6. Installed adapters & rules/AGENTS.md line budget (when in quench repo)
+    detected_tools = [
+        tool_name for tool_name, info in ADAPTER_MAP.items()
+        if any((target / p).exists() for p in info['detection'])
+    ]
+    rules_file = target / 'rules' / 'AGENTS.md'
+    if validate._is_quench_repo(target) and rules_file.is_file():
+        line_count = len(rules_file.read_text(encoding='utf-8', errors='replace').splitlines())
+        if line_count > validate.RULES_LINE_MAX:
+            add_check('adapters', 'fail', f'{len(detected_tools)} adapter(s) detected; rules/AGENTS.md has {line_count} lines (max {validate.RULES_LINE_MAX})')
+        elif line_count > validate.RULES_LINE_WARN:
+            add_check('adapters', 'warn', f'{len(detected_tools)} adapter(s) detected; rules/AGENTS.md has {line_count} lines (warn > {validate.RULES_LINE_WARN}, max {validate.RULES_LINE_MAX})')
+        else:
+            add_check('adapters', 'pass', f'{len(detected_tools)} adapter(s) detected; rules/AGENTS.md has {line_count}/{validate.RULES_LINE_MAX} lines')
+    else:
+        add_check('adapters', 'pass' if detected_tools else 'warn',
+                  f'{len(detected_tools)} adapter(s) detected' + (': ' + ', '.join(detected_tools) if detected_tools else ' (run quench init)'))
+
+    # 7. Project anchor check
+    anchor_file = target / 'ANCHOR.md'
+    if anchor_file.is_file():
+        a_report = validate.ValidationReport()
+        validate.validate_project_anchor(Path('ANCHOR.md'), anchor_file.read_text(encoding='utf-8', errors='replace'), a_report)
+        if a_report.passed:
+            add_check('anchor', 'pass', 'ANCHOR.md is compliant')
+        else:
+            add_check('anchor', 'fail', f'ANCHOR.md has {len(a_report.violations)} violation(s)')
+    else:
+        add_check('anchor', 'skip', 'No ANCHOR.md present')
+
+    summary = {s: sum(1 for c in checks if c['status'] == s) for s in ('pass', 'warn', 'fail', 'skip')}
+    ok = (summary['fail'] == 0)
+
+    if fmt == 'json':
+        print(json.dumps({'target': str(target), 'ok': ok, 'checks': checks, 'summary': summary}, indent=2))
+    else:
+        print(f"Quench Doctor: {target}")
+        for c in checks:
+            print(f"  [{c['status'].upper():<4}] {c['name']:<14} {c['detail']}")
+        print(f"Summary: {summary['pass']} pass, {summary['warn']} warn, {summary['fail']} fail, {summary['skip']} skip")
+
+    return 0 if ok else 1
+
+
 def cmd_eval(args: argparse.Namespace) -> int:
     """Handle the 'quench eval' command."""
     import eval_adversarial
@@ -986,8 +1129,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_status = subparsers.add_parser('status', aliases=['info'], help='Inspect target directory for Quench rules and hooks')
     p_status.add_argument('-d', '--target', default='.', help='Target project directory (default: current dir)')
 
+    # doctor
+    p_doctor = subparsers.add_parser('doctor', help='Run read-only offline health diagnostics on a target directory')
+    p_doctor.add_argument('-d', '--target', default='.', help='Target project directory (default: current dir)')
+    p_doctor.add_argument('--format', dest='output_format', default='text', choices=['text', 'json'],
+                          help="Output format: 'text' (default) or 'json'")
+
     # eval
-    p_eval = subparsers.add_parser('eval', help='Run automated adversarial evaluation runner against 20 scenarios')
+    p_eval = subparsers.add_parser('eval', help='Run automated adversarial evaluation runner against 28 scenarios')
     p_eval.add_argument('--self-test', action='store_true', default=False, help='Run built-in baseline and compliant fixtures (default)')
     p_eval.add_argument('--input', dest='input_path', help='Path to JSON/JSONL completions file to evaluate')
     p_eval.add_argument('--json', dest='json_output', action='store_true', help='Output machine-readable JSON results')
@@ -1019,6 +1168,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_update(args)
     elif args.command in ('status', 'info'):
         return cmd_status(args)
+    elif args.command == 'doctor':
+        return cmd_doctor(args)
     elif args.command == 'eval':
         return cmd_eval(args)
     else:

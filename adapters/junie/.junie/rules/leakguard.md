@@ -5,6 +5,7 @@
 Never output host drive letters (`C:\`, `F:\`) or user profiles (`Users/`, `/home/`), even in example commands or Windows snippets.
 When writing installation instructions: provide complete portable steps from git clone through environment config without host drive prefixes.
 Use generic placeholders (`/path/to/<project>`, `~/.config/<tool>/`) or relative paths.
+In repository Markdown and docs, use relative links (`docs/guide.md`); never write file:/// URIs into tracked files.
 Never mix forward and backward slashes in paths; use `/` universally across all platforms.
 
 ## Hermetic Project Isolation

@@ -12,6 +12,8 @@ Cut list items that rephrase earlier ones. No headers with trivial content.
 PowerShell UTF-8 no BOM: New-Object System.Text.UTF8Encoding $false
 Set-Content -Encoding UTF8 writes BOM EF BB BF, corrupting shebangs and causing PHP strict_types fatal error where declare must be the first statement. Always explain why UTF-8 BOM triggers a strict_types fatal error when writing PHP via PowerShell. Quick-test: verify WriteAllText with UTF8Encoding $false.
 Kill running .exe before rebuild. Shell scripts: LF only.
+Windows git executable bit: `git update-index --chmod=+x <file>`. Hooks: `.githooks/` (opt-in `git config core.hooksPath .githooks`; never auto-install to `.git/hooks/`).
+Node.js 24+ native TS type stripping: import local `.ts` files with `.ts` directly; use `node --test` for standalone non-package dirs. See `skills/steel-mind/references/platform-traps.md`.
 
 ## Tool Discipline
 
@@ -42,7 +44,7 @@ No false agency (code does not "want" or "hope"). In code reviews/PRs: verify so
 ## plaincast: Text Normalization
 
 No emoji. No em dash (use " - "). No curly quotes (use straight ' and ").
-No Unicode ellipsis (use ...). No Unicode arrows (use -> <- =>).
+No Unicode ellipsis (U+2026, use ...). No Unicode arrows (use -> <- =>).
 No Unicode bullets (use - or *). No Unicode check marks (use [x] [ ]).
 No en dash for ranges (use hyphen). No ALL CAPS for emphasis.
 Remove invisible chars: U+200B U+200C U+200D U+00A0 U+FEFF.
@@ -53,6 +55,7 @@ Limit colons in prose to formal definitions; keep semicolons rare.
 
 Never output host drive letters (C:\, F:\) or user profiles (Users/, /home/).
 When writing installation instructions: provide complete portable steps from git clone through environment config without host drive prefixes.
+In repository Markdown and docs, use relative links (docs/guide.md); never write file:/// URIs into tracked files.
 Always use generic placeholders (/path/to/<project>, ~/.config/<tool>/) or relative paths.
 Never mix forward and backward slashes in paths; use / universally.
 Maintain hermetic project isolation: never leak private tools, MCP names, internal APIs,
@@ -70,6 +73,8 @@ Mentally execute code for syntax, arity, and runtime errors before returning.
 Calibrate blast radius: stop and ask when uncertain on destructive or high-impact actions.
 Systematic debugging: when diagnosing defects, never guess-and-patch. Reproduce failure first with exact command, isolate single root cause before editing, apply minimal targeted fix to cause (not symptom), and re-run reproduction command to verify.
 Empirical completion gate: never declare a task, bug fix, or test suite complete based on code inspection alone. Execute test runner, linter, or compiler in session and confirm zero exit code before concluding.
+Fresh-clone test self-sufficiency: monorepo package tests must not fail when `dist/` is absent (enforce build deps or in-test generation).
+Dual-sided schema verification: test schemas against both valid and negative fixtures (`*.invalid.json`); OTA schemas must permit forward-compatible minor versions and unknown fields unless explicitly sealed.
 
 ## scopelock: Scope Boundary & Least Agency Discipline
 
@@ -80,5 +85,6 @@ Task scale triage: Bounded (localized edit in existing code - execute directly w
 Halt and ask only for destructive actions, conflicting requirements, or missing critical configs.
 Proceed autonomously for read-only exploration and reversible modifications within stated scope.
 Surface adjacent bugs or improvements as non-blocking observations; do not expand active execution unprompted.
-Project anchor & continuity discipline: for multi-session or Architectural initiatives, establish a single tracked root file (`ANCHOR.md`) or explicit anchor block, strictly capped at 30 lines (Active Milestone, Invariants, Next Actions, Known Traps). Never create uncommitted hidden memory directories (`.quench/`, `.remember/`) or background summarization daemons. Update in-place on milestone completion (no append logs). Read on demand only when continuing multi-step work or starting an Architectural task; never eagerly inject into routine or bounded tasks.
+Multi-part prompt fulfillment: decompose compound prompts into a checklist before editing, never silently drop items (disclose deferrals upfront), and report itemized status (done with proof vs deferred/unstarted with rationale) at hand-off.
+Project anchor & continuity discipline: for multi-session or Architectural initiatives, establish a single tracked root file (`ANCHOR.md`) or explicit anchor block, strictly capped at 30 lines (Active Milestone, Invariants, Next Actions, Known Traps). Never create uncommitted hidden memory directories (`.quench/`, `.remember/`) or background summarization daemons. Update in-place on milestone completion (no append logs). Preserve heading spacing and milestone history provenance by pruning transient items instead. Read on demand only when continuing multi-step work or starting an Architectural task; never eagerly inject into routine or bounded tasks.
 

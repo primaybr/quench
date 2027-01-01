@@ -78,6 +78,16 @@ operations. Used by the steel-mind skill.
 | `autocrlf=true` on Windows | Git silently converts LF to CRLF on checkout | Set per-repo `.gitattributes` with explicit line ending rules |
 | `.gitattributes` not committed | Team members get different line endings | Commit `.gitattributes` with the repo |
 | BOM in tracked files | Diff tools show phantom changes | Strip BOM before committing text files |
+| Missing POSIX executable bit from Windows | Newly committed `*.sh`, `gradlew`, or hook files get mode `100644` and fail with `Permission denied` on POSIX clones | Run `git update-index --chmod=+x <path>` to record mode `100755` in the git index |
+| Unverified Gradle wrapper JAR | Tampered or stale wrapper downloads go undetected | Pin `distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties` |
+| Auto-installing hooks into `.git/hooks/` | Overwrites user-owned hooks without consent and is not version-controlled | Store hooks in `.githooks/` and document opt-in via `git config core.hooksPath .githooks` |
+
+### Node.js 24+ Native TypeScript Execution (Type Stripping)
+
+| Trap | Symptom | Fix |
+|------|---------|-----|
+| Relative `.js` imports under type stripping | `node script.ts` or `node --test *.test.ts` throws `ERR_MODULE_NOT_FOUND` because Node resolves physical filenames on disk without compiler path mapping | Reference `.ts` directly in relative imports (for example `import { schema } from './schema.ts'`) |
+| Workspace manifest pollution for standalone tests | Adding test runner packages to a monorepo root or standalone non-package directory triggers unnecessary dependency drift | Use Node's built-in test runner (`node --test`) for zero-dependency tests outside workspace packages |
 
 ### Docker and Containers
 

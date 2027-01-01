@@ -143,7 +143,7 @@ class TestPrecommitHooksConfig(unittest.TestCase):
         self.assertEqual(hook.get('name'), 'quench-check')
         self.assertEqual(
             hook.get('description'),
-            'Run Quench 5-gate integrity engine against repository files'
+            'Run Quench 6-gate integrity engine against repository files'
         )
         self.assertEqual(hook.get('entry'), 'python scripts/quench.py check')
         self.assertEqual(hook.get('language'), 'python')
@@ -160,7 +160,7 @@ class TestPrecommitHooksConfig(unittest.TestCase):
         self.assertEqual(hook.get('name'), 'quench-check-staged')
         self.assertEqual(
             hook.get('description'),
-            'Run Quench 5-gate integrity engine against git-staged files only'
+            'Run Quench 6-gate integrity engine against git-staged files only'
         )
         self.assertEqual(hook.get('entry'), 'python scripts/quench.py check --staged')
         self.assertEqual(hook.get('language'), 'python')

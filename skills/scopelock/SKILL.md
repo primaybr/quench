@@ -1,6 +1,6 @@
 ---
 name: scopelock
-version: 1.0.3
+version: 1.0.4
 description: Scope boundary and least agency discipline. Enforces stated-scope adherence, blast-radius calibration, clarification gates, task scale triage, and project anchor continuity across AI agent tasks.
 ---
 

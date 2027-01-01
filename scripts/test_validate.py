@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Test Suite for quench Validation Engine (scripts/validate.py)
-Verifies that all 5 gates catch their intended violations and pass clean files.
+Verifies that all 6 gates catch their intended violations and pass clean files.
 """
 
 import contextlib
@@ -1068,13 +1068,120 @@ class TestProjectAnchorValidation(unittest.TestCase):
         report = validate.ValidationReport()
         validate.validate_project_anchor(Path('ANCHOR.md'), content, report)
         anchor_violations = [v for v in report.violations if v.gate == 'anchor']
-        self.assertTrue(any("missing required section: 'Known Traps'" in v.message for v in anchor_violations))
+        self.assertTrue(any("missing required heading: '## Known Traps'" in v.message for v in anchor_violations))
+
+    def test_anchor_bare_substring_without_heading_fails(self):
+        content = (
+            "# Project Anchor: Demo\n\n"
+            "Active Milestone is in prose only.\n\n"
+            "## Invariants\n- Rule 1\n\n"
+            "## Next Actions\n1. Step 1\n\n"
+            "## Known Traps\n- Trap 1\n"
+        )
+        report = validate.ValidationReport()
+        validate.validate_project_anchor(Path('ANCHOR.md'), content, report)
+        anchor_violations = [v for v in report.violations if v.gate == 'anchor']
+        self.assertTrue(any("missing required heading: '## Active Milestone'" in v.message for v in anchor_violations))
 
     def test_non_anchor_file_ignored(self):
         content = "\n".join(f"line {i}" for i in range(100))
         report = validate.ValidationReport()
         validate.validate_project_anchor(Path('README.md'), content, report)
         self.assertEqual(len(report.violations), 0)
+
+
+class TestFileUriAndMetaChecks(unittest.TestCase):
+    def test_file_uri_with_path_detected_and_report_only(self):
+        report = validate.ValidationReport()
+        dirty = "See [guide](file:///opt/app/docs/guide.md) and file:///C:/secret/file.txt.\n"
+        fixed = validate.validate_path_leaks(Path('docs/index.md'), dirty, report, auto_fix=True)
+        self.assertIsNone(fixed)
+        uri_violations = [v for v in report.violations if 'file:/// URI' in v.message]
+        self.assertEqual(len(uri_violations), 2)
+        for v in uri_violations:
+            self.assertNotIn('manual rotation required', v.message)
+
+    def test_bare_file_uri_prose_ignored(self):
+        report = validate.ValidationReport()
+        clean = "Never write file:/// URIs into tracked Markdown files.\n"
+        validate.validate_path_leaks(Path('rules/AGENTS.md'), clean, report)
+        self.assertTrue(report.passed)
+
+    def test_rules_line_budget_warn_and_fail(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / 'rules').mkdir()
+            (root / 'skills' / 'plaincast').mkdir(parents=True)
+            (root / 'skills' / 'plaincast' / 'SKILL.md').write_text(
+                "---\nname: plaincast\nversion: 1.0.0\ndescription: test\n---\n",
+                encoding='utf-8',
+            )
+            warn_text = "plaincast em dash u+2026 u+feff\n" + "\n".join(f"line {i}" for i in range(99))
+            (root / 'rules' / 'AGENTS.md').write_text(warn_text, encoding='utf-8')
+            rep_warn = validate.ValidationReport()
+            validate.validate_adapter_parity(root, rep_warn)
+            self.assertTrue(any('warning threshold: 95' in w for w in rep_warn.warnings))
+            self.assertFalse(any('exceeds 105-line budget' in v.message for v in rep_warn.violations))
+
+            fail_text = "plaincast em dash u+2026 u+feff\n" + "\n".join(f"line {i}" for i in range(109))
+            (root / 'rules' / 'AGENTS.md').write_text(fail_text, encoding='utf-8')
+            rep_fail = validate.ValidationReport()
+            validate.validate_adapter_parity(root, rep_fail)
+            self.assertTrue(any('exceeds 105-line budget' in v.message for v in rep_fail.violations))
+
+    def test_readme_skill_version_mismatch_detected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / 'skills' / 'plaincast').mkdir(parents=True)
+            (root / 'skills' / 'plaincast' / 'SKILL.md').write_text(
+                "---\nname: plaincast\nversion: 1.2.3\ndescription: test\n---\n",
+                encoding='utf-8',
+            )
+            (root / 'README.md').write_text(
+                "| [plaincast](./skills/plaincast/SKILL.md) | 1.0.0 | desc |\n",
+                encoding='utf-8',
+            )
+            report = validate.ValidationReport()
+            validate._validate_readme_skill_versions(root, report)
+            self.assertEqual(len(report.violations), 1)
+            self.assertIn('1.0.0', report.violations[0].message)
+            self.assertIn('1.2.3', report.violations[0].message)
+
+    def test_triple_version_sync_mismatch_detected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / 'scripts').mkdir()
+            (root / 'pyproject.toml').write_text('version = "2.1.0"\n', encoding='utf-8')
+            (root / 'quench.py').write_text('__version__ = "2.0.0"\n', encoding='utf-8')
+            (root / 'scripts' / 'quench.py').write_text(
+                'VERSION = "quench 2.1.0"\n__version__ = "2.0.9"\n',
+                encoding='utf-8',
+            )
+            report = validate.ValidationReport()
+            validate._validate_triple_version_sync(root, report)
+            self.assertEqual(len(report.violations), 2)
+
+    def test_non_executable_script_mode_detected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            subprocess.run(['git', 'init'], cwd=str(root), check=True, capture_output=True)
+            hook_dir = root / '.githooks'
+            hook_dir.mkdir()
+            hook = hook_dir / 'pre-commit'
+            hook.write_text('#!/bin/sh\nexit 0\n', encoding='utf-8', newline='\n')
+            subprocess.run(['git', 'add', '.githooks/pre-commit'], cwd=str(root), check=True, capture_output=True)
+            subprocess.run(['git', 'update-index', '--chmod=-x', '.githooks/pre-commit'], cwd=str(root), check=True, capture_output=True)
+            bad = validate.find_non_executable_scripts(root)
+            self.assertEqual(bad, [('.githooks/pre-commit', '100644')])
+
+            subprocess.run(['git', 'update-index', '--chmod=+x', '.githooks/pre-commit'], cwd=str(root), check=True, capture_output=True)
+            self.assertEqual(validate.find_non_executable_scripts(root), [])
+
+    def test_plaincast_parity_marker_enforced(self):
+        self.assertIn('plaincast', validate.PARITY_MARKERS)
+        self.assertIn('em dash', validate.PARITY_MARKERS['plaincast'])
+        self.assertIn('u+2026', validate.PARITY_MARKERS['plaincast'])
+        self.assertIn('u+feff', validate.PARITY_MARKERS['plaincast'])
 
 
 if __name__ == '__main__':

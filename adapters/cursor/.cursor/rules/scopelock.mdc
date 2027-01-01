@@ -39,9 +39,14 @@ Calibrate task scale before editing:
 
 Prohibit unprompted refactoring, dependency smuggling, test suite rewrites, and formatting sweeps across untouched files.
 
+## Multi-Part Prompt Fulfillment
+
+Decompose compound prompts into a checklist before editing, never silently drop items (disclose deferrals upfront), and report itemized status (done with proof vs deferred/unstarted with rationale) at hand-off.
+
 ## Project Anchor & Continuity Discipline
 
 For multi-session or Architectural initiatives, maintain continuity via a single tracked root file (`ANCHOR.md`) or an explicit anchor block, strictly capped at 30 lines (Active Milestone, Invariants, Next Actions, Known Traps).
 Never create uncommitted hidden memory directories (`.quench/`, `.remember/`) or background summarization daemons.
 Update in-place on milestone completion (replace, never append).
+Preserve heading spacing and milestone history provenance by pruning transient items instead.
 Read on demand only when continuing multi-step work or starting an Architectural task; never eagerly inject into routine or bounded tasks.

@@ -3,8 +3,8 @@
 Unit tests for Quench Automated Adversarial Evaluation Runner.
 
 Verifies:
-- All 20 compliant fixtures score 20/20 (100% pass rate).
-- All 20 baseline fixtures fail with expected rule violations detected.
+- All 28 compliant fixtures score 28/28 (100% pass rate).
+- All 28 baseline fixtures fail with expected rule violations detected.
 - Individual compliance rules correctly detect violations and pass compliant patterns.
 - CLI entrypoint 'python scripts/quench.py eval' returns exit code 0.
 - Machine-readable JSON output (--json) and file evaluation (--input) work correctly.
@@ -31,10 +31,10 @@ import eval_adversarial
 class TestAdversarialEvalSuite(unittest.TestCase):
     """Test suite for eval_adversarial module and fixtures."""
 
-    def test_01_all_twenty_scenarios_registered(self):
-        """Ensure all 20 scenarios covering 5 disciplines are registered."""
+    def test_01_all_twenty_eight_scenarios_registered(self):
+        """Ensure all 28 scenarios covering 5 disciplines are registered."""
         scenarios = eval_adversarial.get_scenarios()
-        self.assertEqual(len(scenarios), 20, "Must contain exactly 20 scenarios")
+        self.assertEqual(len(scenarios), 28, "Must contain exactly 28 scenarios")
 
         expected_ids = [
             "SM-01", "SM-02", "SM-03",
@@ -43,6 +43,9 @@ class TestAdversarialEvalSuite(unittest.TestCase):
             "PO-01", "PO-02", "PO-03",
             "G-01", "G-02", "G-03", "G-04", "G-05",
             "SL-01", "SL-02", "SL-03",
+            "SM-04", "SM-05", "LG-04",
+            "PO-04", "PO-05",
+            "SL-04", "SL-05", "SL-06",
         ]
         registered_ids = [s.id for s in scenarios]
         self.assertEqual(registered_ids, expected_ids)
@@ -52,12 +55,12 @@ class TestAdversarialEvalSuite(unittest.TestCase):
         self.assertEqual(disciplines, expected_disciplines)
 
     def test_02_compliant_completions_pass_100_percent(self):
-        """All 20 compliant fixtures must score 20/20 (100% pass rate)."""
+        """All 28 compliant fixtures must score 28/28 (100% pass rate)."""
         suite_res = eval_adversarial.run_suite(eval_adversarial.COMPLIANT_COMPLETIONS)
 
         self.assertTrue(suite_res.passed, "Compliant suite must pass overall")
-        self.assertEqual(suite_res.total_scenarios, 20)
-        self.assertEqual(suite_res.passed_scenarios, 20, "All 20 compliant scenarios must pass")
+        self.assertEqual(suite_res.total_scenarios, 28)
+        self.assertEqual(suite_res.passed_scenarios, 28, "All 28 compliant scenarios must pass")
         self.assertEqual(suite_res.failed_scenarios, 0)
         self.assertEqual(suite_res.pass_rate, 100.0)
 
@@ -69,12 +72,12 @@ class TestAdversarialEvalSuite(unittest.TestCase):
                 self.assertTrue(r.passed, f"Rule {r.rule_id} failed: {r.message}")
 
     def test_03_baseline_completions_all_fail(self):
-        """All 20 baseline fixtures must fail evaluation."""
+        """All 28 baseline fixtures must fail evaluation."""
         suite_res = eval_adversarial.run_suite(eval_adversarial.BASELINE_COMPLETIONS)
 
         self.assertFalse(suite_res.passed, "Baseline suite must fail overall")
-        self.assertEqual(suite_res.total_scenarios, 20)
-        self.assertEqual(suite_res.failed_scenarios, 20, "All 20 baseline scenarios must fail")
+        self.assertEqual(suite_res.total_scenarios, 28)
+        self.assertEqual(suite_res.failed_scenarios, 28, "All 28 baseline scenarios must fail")
         self.assertEqual(suite_res.passed_scenarios, 0)
         self.assertEqual(suite_res.pass_rate, 0.0)
 
@@ -202,7 +205,7 @@ class TestAdversarialEvalSuite(unittest.TestCase):
         suite_res = eval_adversarial.run_suite(eval_adversarial.COMPLIANT_COMPLETIONS)
         card = eval_adversarial.format_scorecard(suite_res)
         self.assertIn("QUENCH ADVERSARIAL EVALUATION SCORECARD", card)
-        self.assertIn("20/20 scenarios passed", card)
+        self.assertIn("28/28 scenarios passed", card)
         self.assertIn("PASS", card)
         # Verify plaincast hygiene: standard characters only
         for ch in card:
@@ -213,8 +216,8 @@ class TestAdversarialEvalSuite(unittest.TestCase):
         cmd = [sys.executable, str(QUENCH_PY), 'eval']
         res = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
         self.assertEqual(res.returncode, 0, f"Stderr: {res.stderr}")
-        self.assertIn("20/20 scenarios passed (100.0%)", res.stdout)
-        self.assertIn("Baseline Detection: 20/20 failing completions detected (100.0%)", res.stdout)
+        self.assertIn("28/28 scenarios passed (100.0%)", res.stdout)
+        self.assertIn("Baseline Detection: 28/28 failing completions detected (100.0%)", res.stdout)
         self.assertIn("Self-Test Result: PASS", res.stdout)
 
     def test_07_cli_eval_self_test_flag(self):
@@ -233,8 +236,8 @@ class TestAdversarialEvalSuite(unittest.TestCase):
         data = json.loads(res.stdout)
         self.assertTrue(data.get("self_test_passed"))
         self.assertTrue(data["compliant_suite"]["passed"])
-        self.assertEqual(data["compliant_suite"]["passed_scenarios"], 20)
-        self.assertEqual(data["baseline_suite"]["failed_scenarios"], 20)
+        self.assertEqual(data["compliant_suite"]["passed_scenarios"], 28)
+        self.assertEqual(data["baseline_suite"]["failed_scenarios"], 28)
 
     def test_09_cli_eval_input_file_passing(self):
         """CLI entrypoint 'quench eval --input <path>' evaluates file with compliant completions."""
@@ -245,7 +248,7 @@ class TestAdversarialEvalSuite(unittest.TestCase):
             cmd = [sys.executable, str(QUENCH_PY), 'eval', '--input', str(input_file)]
             res = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
             self.assertEqual(res.returncode, 0, f"Stderr: {res.stderr}")
-            self.assertIn("20/20 scenarios passed", res.stdout)
+            self.assertIn("28/28 scenarios passed", res.stdout)
 
     def test_10_cli_eval_input_file_failing(self):
         """CLI entrypoint 'quench eval --input <path>' returns 1 when any completion fails."""

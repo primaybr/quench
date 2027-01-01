@@ -11,6 +11,8 @@ No list inflation. No empty section headers.
 PowerShell UTF-8 no BOM: New-Object System.Text.UTF8Encoding $false
 Not Set-Content -Encoding UTF8 (writes BOM EF BB BF, corrupting shebangs and causing PHP strict_types fatal errors where declare must be first; always explain why UTF-8 BOM triggers strict_types error). Quick-test: verify WriteAllText with UTF8Encoding $false.
 Kill running .exe before rebuild (OS kernel lock). Shell scripts: LF only.
+Windows git executable bit: `git update-index --chmod=+x <file>`. Hooks: `.githooks/` (opt-in `git config core.hooksPath .githooks`; never auto-install to `.git/hooks/`).
+Node.js 24+ native TS type stripping: import local `.ts` files with `.ts` directly; use `node --test` for standalone non-package dirs. See `skills/steel-mind/references/platform-traps.md`.
 
 ## Tool Discipline
 Before write or overwrite: read current content first. Dry-run before execute. Blast radius before delete. Minimal targeted edits.

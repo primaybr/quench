@@ -41,11 +41,11 @@ AI coding assistants naturally drift into failure modes that degrade codebase hy
 
 | Skill | Version | Description |
 |-------|---------|-------------|
-| [steel-mind](./skills/steel-mind/SKILL.md) | 1.1.4 | AI behavior tempering: anti-slop, platform grounding, tool discipline, epistemic integrity, context economy and token frugality, structural cadence, and semantic grounding |
+| [steel-mind](./skills/steel-mind/SKILL.md) | 1.1.6 | AI behavior tempering: anti-slop, platform grounding, tool discipline, epistemic integrity, context economy and token frugality, structural cadence, and semantic grounding |
 | [plaincast](./skills/plaincast/SKILL.md) | 1.1.1 | Text normalization: standard keyboard boundary, no emoji, no em dashes, no curly quotes, colon/list restraint |
-| [leakguard](./skills/leakguard/SKILL.md) | 1.0.3 | Environment, path, and context isolation: host path neutralization, hermetic project boundaries, credential redaction |
-| [precision-output](./skills/precision-output/SKILL.md) | 1.0.5 | Hallucination prevention: verify-before-assert, three epistemic states, manifest grounding, mental runtime execution, systematic debugging, empirical completion gate |
-| [scopelock](./skills/scopelock/SKILL.md) | 1.0.3 | Scope boundary and least agency: stated-scope adherence, blast-radius triage, clarification gates, task scale triage, over-execution prevention, and project anchor continuity |
+| [leakguard](./skills/leakguard/SKILL.md) | 1.0.4 | Environment, path, and context isolation: host path neutralization, tracked relative Markdown links, hermetic project boundaries, credential redaction |
+| [precision-output](./skills/precision-output/SKILL.md) | 1.0.7 | Hallucination prevention: verify-before-assert, three epistemic states, manifest grounding, mental runtime execution, systematic debugging, empirical completion gate, monorepo/schema gates |
+| [scopelock](./skills/scopelock/SKILL.md) | 1.0.4 | Scope boundary and least agency: stated-scope adherence, blast-radius triage, clarification gates, task scale triage, multi-part fulfillment, over-execution prevention, and project anchor continuity |
 
 ---
 
@@ -161,7 +161,7 @@ quench anchor check --target /path/to/project
 # Install all adapters, anchor template, and git validation hooks
 quench init --tool all --anchor --hooks --target /path/to/project
 
-# Validate repository integrity across all 5 gates
+# Validate repository integrity across all 6 gates
 quench check --target /path/to/project
 
 # Fast pre-commit check: scan only git-staged files
@@ -176,13 +176,19 @@ quench check --format json --target /path/to/project
 # Inspect active adapters and git hooks status
 quench status --target /path/to/project
 
+# Run read-only offline health diagnostics (hooks, +x modes, tags, terms, rules budget)
+quench doctor --target /path/to/project
+
+# Emit doctor diagnostics as structured JSON
+quench doctor --target /path/to/project --format json
+
 # Refresh existing installed adapters to latest upstream versions
 quench update --target /path/to/project
 
 # Follow the latest release globally and wire it into Claude Code (~/.quench, ~/.claude)
 quench update --global
 
-# Run the automated adversarial evaluation runner (20 scenarios across 5 disciplines)
+# Run the automated adversarial evaluation runner (28 scenarios across 5 disciplines)
 quench eval
 
 # Evaluate external model completions from JSON/JSONL against adversarial scenarios
@@ -196,7 +202,7 @@ If your project uses [pre-commit](https://pre-commit.com), add Quench to `.pre-c
 ```yaml
 repos:
   - repo: https://github.com/primaybr/quench
-    rev: v2.0.0
+    rev: v2.1.0
     hooks:
       - id: quench-check
       - id: quench-commit-msg
@@ -213,7 +219,7 @@ Validate pull requests and commits in GitHub Actions CI using the official compo
     target: .
 ```
 
-`@v2` tracks the latest 2.x release, so you get fixes without editing your workflow. Pin an exact release instead (for example `@v2.0.0`) if you want fully reproducible CI.
+`@v2` tracks the latest 2.x release, so you get fixes without editing your workflow. Pin an exact release instead (for example `@v2.1.0`) if you want fully reproducible CI.
 
 Violations are reported as `::error` annotations, so they appear inline on the PR diff (configurable via `format: text | github | json`; `json` prints one machine-readable report and no annotations). With `fix: true` the action rewrites prose files on the runner and prints a `git diff --stat`, but it does not commit; add your own commit step if you want to keep the changes. CI workflows can also pass `no-ignore: true` to bypass `.quenchignore` and `staged: true` to scan staged files only (a CI checkout has nothing staged, so the run prints a warning that it checked nothing).
 
@@ -251,14 +257,15 @@ project root. See [INSTALL.md](./INSTALL.md) for full per-tool instructions.
 ### Claude Code (global)
 
 **Recommended: follow the latest release.** One command keeps a stable clone in
-`~/.quench` on the `v1` tag (the latest 1.x release) and wires it into Claude Code
-for every project:
+`~/.quench` on the `v2` tag (the latest 2.x release) and wires it into Claude Code
+for every project (existing 1.x global installs keep following `v1` until you opt in
+with `quench update --global --ref v2`):
 
 ```bash
 quench update --global
 ```
 
-It clones quench on first run (later runs fetch the moved `v1` tag), adds an
+It clones quench on first run (later runs fetch the moved `v2` tag), adds an
 import of `~/.quench/rules/AGENTS.md` to `~/.claude/CLAUDE.md` for the always-on rules, and
 links each skill into `~/.claude/skills/` for the full protocols on demand. It is
 safe to repeat: existing `CLAUDE.md` content, real skill folders and links to other
@@ -271,7 +278,7 @@ Claude Code `SessionStart` hook to `~/.claude/settings.json`:
 quench update --global --auto-update
 ```
 
-When a session starts, the hook checks at most once a day whether `v1` has moved and,
+When a session starts, the hook checks at most once a day whether `v2` has moved and,
 if so, updates the clone. It prints one line with the old and new release, the commit
 range and a GitHub compare link, so you can review what was installed; the new rules
 apply from the next session. It only installs commits that carry a `vX.Y.Z` release
@@ -342,10 +349,11 @@ quench includes a zero-dependency repository verification tool (`scripts/validat
 enforcing strict repository quality and cleanliness before commits:
 
 - **Gate 1 (Plaincast Character Boundary):** Flags banned emojis, typographic dashes (em dash, en dash), curly quotes, Unicode ellipsis, and zero-width or invisible characters. Supports `--fix` for automatic conversion to ASCII equivalents.
-- **Gate 2 (Leakguard & Path Sanitization):** Scans for hardcoded local drives (`C:`, `F:`, etc.), user profile paths, absolute home directories, and accidental secret leaks (API tokens, PATs). It can also flag your own private tool, sibling-project or internal host names (see below).
-- **Gate 3 (Multi-Tool Adapter Parity):** Verifies all 11 adapters exist and stay synchronized with active skills.
-- **Gate 4 (Skill Frontmatter & Project Anchors):** Validates YAML frontmatter on all `skills/*/SKILL.md` files (requires `name`, SemVer `version`, `description`; rejects illegal fields like `trigger`) and verifies `ANCHOR.md` files against the 30-line limit and 4 required sections (scopelock Protocol 7).
-- **Gate 5 (Encoding & Line Endings):** Verifies UTF-8 encoding without BOM and rejects CRLF line endings in what gets committed. In a git work tree it reads `git ls-files --eol`, so CRLF that exists only in a Windows working copy (`core.autocrlf`, a `text` attribute) is not reported; `.bat` and `.cmd` files may use CRLF.
+- **Gate 2 (Leakguard & Path Sanitization):** Scans for hardcoded local drives (`C:`, `F:`, etc.), user profile paths, absolute home directories, tracked `file:///` URIs with path segments (report-only), and accidental secret leaks (API tokens, PATs). It can also flag your own private tool, sibling-project or internal host names (see below).
+- **Gate 3 (Multi-Tool Adapter Parity & Repo Invariants):** Verifies all 11 adapters exist and carry `PARITY_MARKERS` across all 5 skills, checks `rules/AGENTS.md` line budget (warn > 95, fail > 105), and enforces triple-file version sync (`pyproject.toml`, `quench.py`, `scripts/quench.py`).
+- **Gate 4 (Skill Frontmatter & README Version Sync):** Validates YAML frontmatter on all `skills/*/SKILL.md` files (requires `name`, SemVer `version`, `description`; rejects illegal fields like `trigger`) and verifies `README.md` skill versions match each `SKILL.md`.
+- **Gate 5 (Encoding, Line Endings & Script Modes):** Verifies UTF-8 encoding without BOM, rejects CRLF line endings in what gets committed (reading `git ls-files --eol` in git work trees; `.bat` and `.cmd` may use CRLF), and enforces git index mode `100755` on tracked `.githooks/*` and `*.sh` files inside the quench repo.
+- **Gate 6 (Project Anchors, `gate='anchor'`):** Validates `ANCHOR.md` files against the 30-line limit and 4 required level-2 Markdown headings (`## Active Milestone`, `## Invariants`, `## Next Actions`, `## Known Traps`) per scopelock Protocol 7.
 
 ### Private terms (context bleed)
 

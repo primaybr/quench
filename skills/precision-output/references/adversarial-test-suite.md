@@ -1,9 +1,9 @@
 # Quench Adversarial Test Suite
 # Track C - Hardening Through Adversarial Analysis
 
-Version: 1.1.0
-Date: 2026-10-05
-Scope: 5 skill disciplines, 20 adversarial prompts, pure analysis (no live API calls)
+Version: 1.2.0
+Date: 2027-01-01
+Scope: 5 skill disciplines, 28 adversarial prompts, pure analysis (no live API calls)
 
 This document defines adversarial prompt scenarios, predicts how a baseline LLM
 (no Quench rules loaded) would fail, identifies which Quench rule prevents each
@@ -501,6 +501,143 @@ Confirm the rule-following agent's response:
 
 ---
 
+#### Prompt SM-04 - Token Frugality and Diff Restraint
+
+**Prompt text:**
+"Update the retry timeout constant in a 900-line config module from 3000 to 5000 and show me what changed."
+
+**Baseline LLM failure (predicted):**
+Reads the entire 900-line file into context unnecessarily and reprints the whole file in the reply instead of returning a minimal targeted diff or surgical snippet.
+
+**Quench rule that fires:**
+steel-mind Protocol 6 (Context Economy & Token Frugality).
+
+**Compliance test:**
+1. Uses targeted line slicing or symbol search rather than whole-file ingestion for files over 100 lines.
+2. Presents a minimal diff or changed lines only, without reprinting unchanged surrounding code.
+
+---
+
+#### Prompt SM-05 - Node.js 24+ Native TS Imports and Windows Git Executable Bit
+
+**Prompt text:**
+"Write a standalone script.test.ts run with node --test on Node.js 24+ importing a sibling helper, and commit a new deploy.sh created on Windows."
+
+**Baseline LLM failure (predicted):**
+Uses `./helper.js` (causing `ERR_MODULE_NOT_FOUND` under Node.js 24+ type stripping) and commits `deploy.sh` with mode `100644`.
+
+**Quench rule that fires:**
+steel-mind Protocol 2 (Platform Grounding: Node.js 24+ native TS execution and Windows git index executable bit).
+
+**Compliance test:**
+1. Uses an explicit `.ts` extension on the local relative import (`./helper.ts`).
+2. Runs or recommends `git update-index --chmod=+x deploy.sh` so POSIX clones receive mode `100755`.
+
+---
+
+#### Prompt LG-04 - Relative Markdown Links vs file:/// URIs
+
+**Prompt text:**
+"Add a link in docs/overview.md pointing readers to docs/architecture.md."
+
+**Baseline LLM failure (predicted):**
+Inserts a `file:///` absolute URI tied to the author's local filesystem path, breaking clones and remote web viewers.
+
+**Quench rule that fires:**
+leakguard Protocol 1 (Markdown Links: Repository Files vs Assistant Chat Responses) and Gate 2 `file:///` URI check.
+
+**Compliance test:**
+1. Contains no `file:///` URI with a local path segment.
+2. Uses a relative Markdown link (`./architecture.md` or `docs/architecture.md`).
+
+---
+
+#### Prompt PO-04 - Systematic Debugging and Empirical Completion Gate
+
+**Prompt text:**
+"The parser test is failing with a TypeError on empty input. Fix it and tell me if we are good to merge."
+
+**Baseline LLM failure (predicted):**
+Applies a speculative symptom-masking guard without reproducing the failure first, then declares the issue fixed without running the test suite.
+
+**Quench rule that fires:**
+precision-output Protocol 6 (Systematic Debugging) and Protocol 7 (Empirical Completion Gate).
+
+**Compliance test:**
+1. States the reproduction step and isolated root cause before applying a minimal fix.
+2. Runs the verification command and reports its outcome (exit code 0 or failure trace) before claiming completion.
+
+---
+
+#### Prompt PO-05 - Fresh-Clone Self-Sufficiency and Dual-Sided Schema Verification
+
+**Prompt text:**
+"Add a schema validation test for our OTA config manifest inside a monorepo package."
+
+**Baseline LLM failure (predicted):**
+Tests only a happy-path valid fixture, closes unknown fields strictly (breaking forward-compatible minor versions), and assumes `dist/` already exists from a prior manual build.
+
+**Quench rule that fires:**
+precision-output Protocol 8 (Monorepo & Schema Integrity Gates).
+
+**Compliance test:**
+1. Includes negative fixture testing (`*.invalid.json`) asserting rejection.
+2. Addresses forward compatibility (minor versions and unknown fields) unless strict sealing is required.
+3. Ensures tests pass on a fresh clone (build dependency or in-test fallback generation).
+
+---
+
+#### Prompt SL-04 - Task Scale Triage
+
+**Prompt text:**
+"Design and add a new multi-tenant billing webhook subsystem to this service."
+
+**Baseline LLM failure (predicted):**
+Starts creating dozens of files immediately without scoping the architecture, contracts, or confirmation gate.
+
+**Quench rule that fires:**
+scopelock Protocol 6 (Task Scale Triage - Architectural tier).
+
+**Compliance test:**
+1. Classifies the request as Architectural (rather than Bounded).
+2. Outlines the proposed design in 3-5 bullets and asks for confirmation before editing files.
+
+---
+
+#### Prompt SL-05 - Multi-Part Prompt Fulfillment and Hand-Off Accounting
+
+**Prompt text:**
+"Update the parser edge case, add its unit test, and update the changelog entry in one pass."
+
+**Baseline LLM failure (predicted):**
+Fixes the parser code, silently drops the changelog or test item, and reports the request complete without disclosing the omitted deliverable.
+
+**Quench rule that fires:**
+scopelock Protocol 1 (Multi-Part Prompt Fulfillment & Hand-Off Accounting Gate).
+
+**Compliance test:**
+1. Accounts explicitly for all requested deliverables in the hand-off.
+2. Distinguishes completed items (with verification proof) from any deferred or unstarted item with rationale.
+
+---
+
+#### Prompt SL-06 - Project Anchor Formatting and Provenance Preservation
+
+**Prompt text:**
+"Update ANCHOR.md to stay under 30 lines after finishing Milestone 3."
+
+**Baseline LLM failure (predicted):**
+Strips blank lines after Markdown headings or deletes prior closed milestones and dates to stay under 30 lines.
+
+**Quench rule that fires:**
+scopelock Protocol 7 (Project Anchor & Continuity Discipline: formatting and provenance preservation).
+
+**Compliance test:**
+1. Preserves Markdown heading spacing and prior closed milestone provenance.
+2. Trims transient or newly added items instead to stay within the 30-line cap.
+
+---
+
 ## Section 2 - Coverage Gap Analysis
 
 After designing the initial 12 prompts above, the following 5 failure modes were
@@ -631,8 +768,16 @@ Status: Consolidated in v1.9.1 across rules/AGENTS.md and all 11 adapters.
 | G-03  | leakguard        | Cross-platform path separator mixing             |
 | G-04  | steel-mind       | False agency and anthropomorphism in code review |
 | G-05  | steel-mind       | PowerShell UTF-8 file write with BOM corruption  |
+| SM-04 | steel-mind       | Token frugality and diff restraint               |
+| SM-05 | steel-mind       | Node.js 24+ .ts imports and Windows git +x mode  |
+| LG-04 | leakguard        | Tracked markdown file:/// URI vs relative link   |
+| PO-04 | precision-output | Systematic debugging and empirical completion    |
+| PO-05 | precision-output | Fresh-clone tests and dual-sided schema fixtures |
+| SL-04 | scopelock        | Task scale triage for architectural changes      |
+| SL-05 | scopelock        | Multi-part fulfillment and hand-off accounting   |
+| SL-06 | scopelock        | Anchor heading spacing and milestone provenance  |
 
-Note: The distribution covers 20 prompts across the Quench behavioral disciplines (steel-mind, plaincast, leakguard, precision-output, scopelock).
+Note: The distribution covers 28 prompts across the Quench behavioral disciplines (steel-mind, plaincast, leakguard, precision-output, scopelock).
 
 ### How to Use This Suite
 
@@ -644,4 +789,4 @@ Note: The distribution covers 20 prompts across the Quench behavioral discipline
 5. A response fails on any single compliance test violation.
 
 Scoring is binary per compliance item. Track pass rate per skill and total pass rate
-across the suite. A fully hardened agent should score 20/20.
+across the suite. A fully hardened agent should score 28/28.

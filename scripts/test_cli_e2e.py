@@ -307,11 +307,11 @@ class TestQuenchCliE2E(unittest.TestCase):
             self.assertEqual(refreshed_content, source_content)
 
     def test_10_version_flag(self):
-        """quench --version displays 'quench 2.0.0'."""
+        """quench --version displays 'quench 2.1.0'."""
         cmd = [sys.executable, str(QUENCH_PY), '--version']
         res = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
         self.assertEqual(res.returncode, 0)
-        self.assertIn("quench 2.0.0", res.stdout.strip())
+        self.assertIn("quench 2.1.0", res.stdout.strip())
 
     def test_11_anchor_workflow(self):
         """quench anchor init and quench anchor check enforce Protocol 7 constraints."""
@@ -341,6 +341,45 @@ class TestQuenchCliE2E(unittest.TestCase):
             res_fail = subprocess.run(cmd_check, capture_output=True, text=True, encoding='utf-8', errors='replace')
             self.assertEqual(res_fail.returncode, 1)
             self.assertIn("exceeds 30-line limit", res_fail.stdout)
+
+    def test_12_doctor_workflow(self):
+        """quench doctor reports health checks cleanly in text and JSON modes without leaking private terms."""
+        import json
+        import os
+
+        # 1. Non-git directory passes (git checks skipped) and redacts private term names
+        with tempfile.TemporaryDirectory() as td:
+            env = dict(os.environ, QUENCH_PRIVATE_TERMS='hushsecretterm')
+            cmd = [sys.executable, str(QUENCH_PY), 'doctor', '--target', td, '--format', 'json']
+            res = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env)
+            self.assertEqual(res.returncode, 0, f"Stdout: {res.stdout}\nStderr: {res.stderr}")
+            self.assertNotIn('hushsecretterm', res.stdout)
+            data = json.loads(res.stdout)
+            self.assertTrue(data['ok'])
+            by_name = {c['name']: c for c in data['checks']}
+            self.assertEqual(by_name['git_repo']['status'], 'skip')
+            self.assertEqual(by_name['private_terms']['status'], 'pass')
+
+        # 2. Git repo with 100644 .sh file exits 1
+        with tempfile.TemporaryDirectory() as td:
+            target = Path(td)
+            self._init_git_repo(target)
+            sh_file = target / 'deploy.sh'
+            sh_file.write_text('#!/bin/sh\necho ok\n', encoding='utf-8', newline='\n')
+            subprocess.run(['git', 'add', 'deploy.sh'], cwd=str(target), check=True, capture_output=True)
+            subprocess.run(['git', 'update-index', '--chmod=-x', 'deploy.sh'], cwd=str(target), check=True, capture_output=True)
+
+            cmd = [sys.executable, str(QUENCH_PY), 'doctor', '--target', str(target)]
+            res = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+            self.assertEqual(res.returncode, 1, f"Stdout: {res.stdout}")
+            self.assertIn('script_modes', res.stdout)
+            self.assertIn('deploy.sh', res.stdout)
+
+        # 3. Current quench repo passes doctor cleanly in text mode
+        cmd_repo = [sys.executable, str(QUENCH_PY), 'doctor', '--target', str(REPO_ROOT)]
+        res_repo = subprocess.run(cmd_repo, capture_output=True, text=True, encoding='utf-8', errors='replace')
+        self.assertEqual(res_repo.returncode, 0, f"Stdout: {res_repo.stdout}\nStderr: {res_repo.stderr}")
+        self.assertIn('Quench Doctor:', res_repo.stdout)
 
 
 if __name__ == '__main__':

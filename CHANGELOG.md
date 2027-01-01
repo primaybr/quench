@@ -3,6 +3,24 @@
 All notable changes to quench are documented here.
 Format: [version] date - description
 
+## [2.1.0] 2027-01-01 - Drift Sync, Enforcement Meta-Checks, 28-Scenario Eval & Doctor CLI
+
+### Added
+- **Gate 2 tracked `file:///` URI detection (`scripts/validate.py`):** Reports `file:///<path>` URIs across all scanned text files without rewriting them under `--fix` and without emitting secret-rotation warnings; bare `file:///` prose mentions are not flagged.
+- **Gate 3/4/5 repository meta-checks (`scripts/validate.py`):** Enforces `rules/AGENTS.md` line budget (warn > 95, fail > 105), `README.md` skill-version table sync against `skills/*/SKILL.md`, triple-file version sync (`pyproject.toml`, `quench.py`, `scripts/quench.py`), and git index mode `100755` on tracked `.githooks/*` and `*.sh` files inside the quench repo.
+- **Expanded `PARITY_MARKERS`:** Added `plaincast` markers plus markers for the post-`v2.0.0` rules (`chmod=+x`, `core.hookspath`, `node.js 24+`, `file:///`, `empirical completion gate`, `fresh-clone`, `dual-sided schema`, `multi-part`, `provenance`) across all 11 adapters and `rules/AGENTS.md`.
+- **Gate 6 (`anchor`) level-2 heading enforcement:** `validate_project_anchor` now requires `## Active Milestone`, `## Invariants`, `## Next Actions`, and `## Known Traps` as level-2 Markdown headings (preserving `gate='anchor'` and `JSON_SCHEMA_VERSION = 1`).
+- **Offline `quench doctor` subcommand (`scripts/quench.py`):** Read-only diagnostics checking git work tree state, `core.hooksPath`, script/hook executable modes, local floating major tag drift, private-terms configuration count (never echoing values), installed adapters and `rules/AGENTS.md` line budget, and `ANCHOR.md` compliance, with `--format json` output and non-zero exit on failures.
+- **Expanded adversarial evaluation suite (20 -> 28 scenarios):** Added `SM-04`, `SM-05`, `LG-04`, `PO-04`, `PO-05`, `SL-04`, `SL-05`, and `SL-06` in `scripts/eval_adversarial.py`, `skills/precision-output/references/adversarial-test-suite.md`, and `scripts/test_eval_adversarial.py`.
+
+### Changed
+- **Drift remediation across post-`v2.0.0` commits (`e03a863`, `683c428`, `c4e23ae`, `a9fdec7`, `3894ea8`):** Synchronized all 11 adapters (33 files), added the missing multi-part prompt fulfillment gate to `rules/AGENTS.md`, moved extended Windows git/`core.hooksPath`/Gradle/Node.js 24+ walkthroughs into `skills/steel-mind/references/platform-traps.md`, and compacted `rules/AGENTS.md` from 117 lines to 74 lines.
+- **Skill version bumps and README sync:** Updated `steel-mind` (`1.1.5` -> `1.1.6`), `precision-output` (`1.0.6` -> `1.0.7`), `scopelock` (`1.0.3` -> `1.0.4`), and mirrored `leakguard` (`1.0.4`) in `README.md`.
+- **Docs and CLI alignment:** Updated `README.md`, `scripts/quench.py`, and `.pre-commit-hooks.yaml` from 5-gate / 20-scenario descriptions to 6-gate / 28-scenario descriptions, and updated global install docs from `v1` to `v2` (noting existing 1.x installs stay on `v1` unless opting in with `--ref v2`).
+
+### Fixed
+- **POSIX executable modes in git index:** Set mode `100755` via `git update-index --chmod=+x` on `.githooks/pre-commit`, `.githooks/commit-msg`, and `scripts/install.sh` (previously committed as `100644`).
+
 ## [2.0.0] 2026-10-08 - Project Anchors, Token Frugality & Automated Enforcement
 
 ### Added

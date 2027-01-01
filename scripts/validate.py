@@ -7,8 +7,9 @@ Checks:
   Gate 1: plaincast - Character boundary & Unicode hygiene
   Gate 2: leakguard - Local environment & absolute path leak prevention
   Gate 3: parity    - Multi-tool adapter synchronization across all 11 adapters
-  Gate 4: skills    - Skill frontmatter schema & SemVer compliance
-  Gate 5: hygiene   - UTF-8 no BOM & LF line-ending verification
+  Gate 4: skills    - Skill frontmatter schema, SemVer, & README version sync
+  Gate 5: hygiene   - UTF-8 no BOM, LF line endings, & POSIX +x script modes
+  Gate 6: anchor    - Project anchor (ANCHOR.md) 30-line cap & ## headings
 """
 
 import argparse
@@ -113,6 +114,9 @@ TAXONOMY_EXEMPTIONS = {
 _PATH_END = r'(?=[/\\"\'`\s,;:)\]}>|]|$)'
 
 FORBIDDEN_PATH_PATTERNS = [
+    # Tracked file:/// URI with a path segment (bare "file:///" prose mentions do not match).
+    # Ordered before drive/home patterns so drive-prefixed file:/// URIs are reported once without partial --fix mangling.
+    (re.compile(r'file:///[A-Za-z0-9_.~/%:-]+', re.IGNORECASE), 'Tracked file:/// URI'),
     # Literal workspace drives or user home folders.
     # Path patterns are ordered most-specific first: overlapping path matches on the
     # same line are reported once, under the first pattern that matched.
@@ -586,6 +590,7 @@ _PATH_AUTOFIX_PATTERNS = {
 # Patterns that describe path or host references (not secrets).
 # The whitelist is consulted ONLY for these - never for secret/token patterns.
 _PATH_PATTERN_DESCS = {
+    'Tracked file:/// URI',
     'Hardcoded local workspace drive path',
     'Windows user profile absolute path',
     'Unix home directory absolute path',
@@ -666,7 +671,7 @@ def validate_path_leaks(path: Path, content: str, report: ValidationReport, auto
                         continue
                     path_spans.append((start, end))
                 violation_msg = f"Potential local path or secret leak: {desc}"
-                if auto_fix and not is_path_violation:
+                if auto_fix and not is_path_violation and desc != 'Tracked file:/// URI':
                     violation_msg += ' (manual rotation required)'
                 report.add(Violation(
                     gate='leakguard',
@@ -856,7 +861,8 @@ def validate_project_anchor(path: Path, content: str, report: ValidationReport):
 
     Enforces:
     1. Line count <= 30 to strictly prevent token bloat and unbudgeted history accumulation.
-    2. Presence of all 4 required sections: Active Milestone, Invariants, Next Actions, Known Traps.
+    2. Presence of all 4 required level-2 Markdown headings:
+       ## Active Milestone, ## Invariants, ## Next Actions, ## Known Traps.
     """
     if path.name.lower() != 'anchor.md':
         return
@@ -877,31 +883,163 @@ def validate_project_anchor(path: Path, content: str, report: ValidationReport):
         'Next Actions',
         'Known Traps',
     ]
-    lower_content = content.lower()
     for section in required_sections:
-        if section.lower() not in lower_content:
+        heading_re = re.compile(rf'^##\s+{re.escape(section)}\s*$', re.IGNORECASE | re.MULTILINE)
+        if not heading_re.search(content):
             report.add(Violation(
                 gate='anchor',
                 file_path=path,
                 line=1,
                 col=1,
-                message=f"ANCHOR.md missing required section: '{section}'"
+                message=f"ANCHOR.md missing required heading: '## {section}'"
             ))
 
 
 # Phrases a skill's adapters must all carry. Add one when a rule is sharpened in
 # skills/<name>/SKILL.md, so a partial backport fails the gate instead of shipping.
 PARITY_MARKERS = {
-    'steel-mind': ('cannot verify', 'strict_types', 'token frugality'),
-    'leakguard': ('git clone',),
-    'precision-output': ('systematic debugging',),
-    'scopelock': ('task scale triage', 'project anchor'),
+    'steel-mind': (
+        'cannot verify',
+        'strict_types',
+        'token frugality',
+        'chmod=+x',
+        'core.hookspath',
+        'node.js 24+',
+    ),
+    'plaincast': (
+        'em dash',
+        'u+2026',
+        'u+feff',
+    ),
+    'leakguard': (
+        'git clone',
+        'file:///',
+    ),
+    'precision-output': (
+        'systematic debugging',
+        'empirical completion gate',
+        'fresh-clone',
+        'dual-sided schema',
+    ),
+    'scopelock': (
+        'task scale triage',
+        'multi-part',
+        'project anchor',
+        'provenance',
+    ),
 }
+
+RULES_LINE_WARN = 95
+RULES_LINE_MAX = 105
+
+
+def find_non_executable_scripts(root: Path) -> List[Tuple[str, str]]:
+    """Return tracked (.githooks/* or *.sh) paths whose git index mode is not 100755.
+
+    Returns an empty list when root is not a git work tree or git is unavailable.
+    """
+    try:
+        res = subprocess.run(
+            ['git', 'ls-files', '--stage'],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='replace',
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if res.returncode != 0:
+        return []
+
+    bad: List[Tuple[str, str]] = []
+    for raw in res.stdout.splitlines():
+        if '\t' not in raw:
+            continue
+        meta, rel = raw.split('\t', 1)
+        parts = meta.split()
+        if not parts:
+            continue
+        mode = parts[0]
+        if mode == '120000':
+            continue  # symlink
+        posix = rel.replace('\\', '/')
+        if (posix.startswith('.githooks/') or posix.endswith('.sh')) and mode != '100755':
+            bad.append((posix, mode))
+    return bad
+
+
+def _parse_skill_frontmatter_version(text: str) -> Optional[str]:
+    match = re.match(r'^---\r?\n(.*?)\r?\n---', text, re.DOTALL)
+    if not match:
+        return None
+    ver_match = re.search(r'^version:\s*["\']?(\d+\.\d+\.\d+)["\']?\s*$', match.group(1), re.MULTILINE)
+    return ver_match.group(1) if ver_match else None
+
+
+def _validate_readme_skill_versions(root: Path, report: ValidationReport):
+    readme = root / 'README.md'
+    if not readme.is_file():
+        return
+    row_re = re.compile(r'^\|\s*\[([a-z0-9-]+)\]\(\./skills/\1/SKILL\.md\)\s*\|\s*(\d+\.\d+\.\d+)\s*\|')
+    for line_idx, line in enumerate(readme.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
+        match = row_re.match(line.strip())
+        if not match:
+            continue
+        skill_name, readme_ver = match.group(1), match.group(2)
+        skill_file = root / 'skills' / skill_name / 'SKILL.md'
+        if not skill_file.is_file():
+            continue
+        actual_ver = _parse_skill_frontmatter_version(skill_file.read_text(encoding='utf-8', errors='replace'))
+        if actual_ver and actual_ver != readme_ver:
+            report.add(Violation(
+                'skills',
+                Path('README.md'),
+                line_idx,
+                1,
+                f"README skill version drift for '{skill_name}': README lists {readme_ver}, SKILL.md is {actual_ver}",
+            ))
+
+
+def _validate_triple_version_sync(root: Path, report: ValidationReport):
+    pyproject = root / 'pyproject.toml'
+    root_cli = root / 'quench.py'
+    scripts_cli = root / 'scripts' / 'quench.py'
+    if not pyproject.is_file():
+        return
+
+    pyproject_text = pyproject.read_text(encoding='utf-8', errors='replace')
+    proj_match = re.search(r'^version\s*=\s*"([^"]+)"', pyproject_text, re.MULTILINE)
+    if not proj_match:
+        return
+    expected = proj_match.group(1)
+
+    checks: List[Tuple[Path, str, str]] = [
+        (Path('quench.py'), r'^__version__\s*=\s*"([^"]+)"', '__version__'),
+        (Path('scripts/quench.py'), r'^__version__\s*=\s*"([^"]+)"', '__version__'),
+        (Path('scripts/quench.py'), r'^VERSION\s*=\s*"quench ([^"]+)"', 'VERSION'),
+    ]
+    for rel_path, pattern, label in checks:
+        full_path = root / rel_path
+        if not full_path.is_file():
+            continue
+        text = full_path.read_text(encoding='utf-8', errors='replace')
+        match = re.search(pattern, text, re.MULTILINE)
+        if not match:
+            report.add(Violation('parity', rel_path, 0, 0,
+                                 f"Version sync check could not find {label} in {rel_path.as_posix()}"))
+        elif match.group(1) != expected:
+            report.add(Violation('parity', rel_path, 0, 0,
+                                 f"Version drift: {rel_path.as_posix()} {label} is '{match.group(1)}', "
+                                 f"pyproject.toml is '{expected}'"))
 
 
 def validate_adapter_parity(root: Path, report: ValidationReport):
     """Gate 3: Ensure all 11 adapters exist and represent active skills.
 
+    Also enforces quench-repo invariants: rules/AGENTS.md line budget,
+    README skill version sync, triple-file version sync, and POSIX +x script modes.
     This gate only runs when scanning the quench repo itself. It must not
     fire in other repos that happen to have a directory named adapters/.
     """
@@ -922,7 +1060,7 @@ def validate_adapter_parity(root: Path, report: ValidationReport):
             if skill_folder.is_dir() and (skill_folder / 'SKILL.md').exists():
                 active_skills.add(skill_folder.name)
 
-    # 3. Check rules/AGENTS.md covers all active skills
+    # 3. Check rules/AGENTS.md covers all active skills and stays within line budget
     agents_rule = root / 'rules' / 'AGENTS.md'
     if agents_rule.exists():
         agents_content = agents_rule.read_text(encoding='utf-8')
@@ -935,7 +1073,20 @@ def validate_adapter_parity(root: Path, report: ValidationReport):
                     0,
                     f"Active skill '{skill}' is not referenced in rules/AGENTS.md"
                 ))
-
+        line_count = len(agents_content.splitlines())
+        if line_count > RULES_LINE_MAX:
+            report.add(Violation(
+                'parity',
+                Path('rules/AGENTS.md'),
+                RULES_LINE_MAX + 1,
+                1,
+                f"rules/AGENTS.md exceeds {RULES_LINE_MAX}-line budget (found {line_count} lines; "
+                f"compact prose or move details to skills/*/references/)"
+            ))
+        elif line_count > RULES_LINE_WARN:
+            report.warnings.append(
+                f"rules/AGENTS.md has {line_count} lines (warning threshold: {RULES_LINE_WARN}, max: {RULES_LINE_MAX})."
+            )
 
     # 4. Check that sharpened rule phrases reached every adapter that carries the skill.
     #    Modular adapters hold one skill per file (named after it); single-file adapters
@@ -951,6 +1102,19 @@ def validate_adapter_parity(root: Path, report: ValidationReport):
                 if marker.lower() not in text:
                     report.add(Violation('parity', adapter, 0, 0,
                                          f"Adapter drift: {skill} rule text is missing '{marker}'"))
+
+    # 5. Repository metadata and POSIX executable-mode invariants
+    _validate_readme_skill_versions(root, report)
+    _validate_triple_version_sync(root, report)
+    for posix_path, mode in find_non_executable_scripts(root):
+        report.add(Violation(
+            'hygiene',
+            Path(posix_path),
+            0,
+            0,
+            f"Tracked script/hook has git index mode {mode} (expected 100755); "
+            f"run 'git update-index --chmod=+x {posix_path}'"
+        ))
 
 
 # ---------------------------------------------------------------------------

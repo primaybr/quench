@@ -1,6 +1,6 @@
 - id: quench-check
   name: quench-check
-  description: Run Quench 5-gate integrity engine against repository files
+  description: Run Quench 6-gate integrity engine against repository files
   entry: python scripts/quench.py check
   language: python
   stages: [pre-commit]
@@ -9,7 +9,7 @@
 
 - id: quench-check-staged
   name: quench-check-staged
-  description: Run Quench 5-gate integrity engine against git-staged files only
+  description: Run Quench 6-gate integrity engine against git-staged files only
   entry: python scripts/quench.py check --staged
   language: python
   stages: [pre-commit]
